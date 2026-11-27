@@ -105,6 +105,7 @@
     #printArea td{padding:5px 7px;border-bottom:1px solid #ddd}
   }
   .btn-cetak-nota{width:100%;margin-top:8px;padding:9px;background:var(--violet-dark);color:#fff;border:none;border-radius:10px;font-family:'Sora',sans-serif;font-weight:700;font-size:12px;cursor:pointer}
+  .badge-tab{display:inline-block;min-width:18px;padding:1px 6px;margin-left:4px;border-radius:99px;background:#FF3D81;color:#fff;font-size:11px;font-weight:800;text-align:center}
   .btn-cetak-kecil{width:auto;margin:2px 0 4px;padding:5px 10px;background:#fff;color:var(--violet-dark);border:1px solid var(--violet-dark);border-radius:8px;font-family:'Sora',sans-serif;font-weight:600;font-size:11px;cursor:pointer}
   input[type=number]{-moz-appearance:textfield;appearance:textfield}
   input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -229,10 +230,11 @@ const FN_APPROVE = {
 };
 const FN_RELEASE = "quick-function";   // Release_CN
 const FN_REALISASI = "Realisasi_CN";
+const FN_PENGECUALIAN = "Pengecualian_CN";
 const STAGE_LABEL = {
   DM: "DM", SM: "SM", FINANCE_STAFF: "Finance Staff",
   get JR_FINANCE_MANAGER() { return NJ.nama("JR_FINANCE_MANAGER", "Jr Finance Manager"); }, BOM: "Back Office Manager", DIREKTUR: "Direktur",
-  RELEASE: "Release", REALISASI: "Realisasi", CETAK: "Siap Cetak"
+  RELEASE: "Release", REALISASI: "Realisasi", CETAK: "Siap Cetak", PENGECUALIAN: "Pengecualian"
 };
 
 // ===== Cek sesi login =====
@@ -265,6 +267,8 @@ function hitungStageScope() {
     };
   });
   // Release (dana ditransfer) dan Realisasi (penyelesaian) dikerjakan Finance Staff untuk wilayahnya
+  // Pengecualian advance lebih dari 24 bulan diputuskan Jr Finance Manager
+  if (result.JR_FINANCE_MANAGER) result.PENGECUALIAN = { scope_type: 'semua', scope_values: [] };
   if (result.FINANCE_STAFF) {
     result.RELEASE = { scope_type: 'region', scope_values: result.FINANCE_STAFF.scope_values.slice() };
     result.REALISASI = { scope_type: 'region', scope_values: result.FINANCE_STAFF.scope_values.slice() };
@@ -288,11 +292,12 @@ if (SESSION.is_admin) { document.getElementById('navImport').classList.remove('h
 
 let ACTIVE_STAGE = STAGE_LIST[0];
 
+const BADGE = {}; // jumlah antrean per tab (dipakai Pengecualian)
 function renderTabs() {
   const tabsEl = document.getElementById('tabs');
   if (STAGE_LIST.length <= 1) { tabsEl.innerHTML = ''; return; }
   tabsEl.innerHTML = STAGE_LIST.map(s =>
-    `<div class="tab ${s === ACTIVE_STAGE ? 'active' : ''}" onclick="gantiTab('${s}')">${STAGE_LABEL[s]}</div>`
+    `<div class="tab ${s === ACTIVE_STAGE ? 'active' : ''}" onclick="gantiTab('${s}')">${STAGE_LABEL[s]}${BADGE[s] ? ' <span class="badge-tab">' + BADGE[s] + '</span>' : ''}</div>`
   ).join('');
 }
 
@@ -399,7 +404,7 @@ function terapkanSaring() {
 }
 
 async function loadList() {
-  document.getElementById('listTitle').textContent = ACTIVE_STAGE === 'CETAK' ? 'CN yang sudah disetujui sampai Direktur (untuk dicetak)' : `Menunggu ${STAGE_LABEL[ACTIVE_STAGE]}`;
+  document.getElementById('listTitle').textContent = ACTIVE_STAGE === 'PENGECUALIAN' ? 'Menunggu keputusan pengecualian (advance melebihi batas)' : ACTIVE_STAGE === 'CETAK' ? 'CN yang sudah disetujui sampai Direktur (untuk dicetak)' : `Menunggu ${STAGE_LABEL[ACTIVE_STAGE]}`;
   const area = document.getElementById('listArea');
   area.innerHTML = '<div class="loading">Memuat...</div>';
   try {
@@ -429,6 +434,7 @@ function renderCard(r) {
   if (ACTIVE_STAGE === 'RELEASE') return renderCardRelease(r);
   if (ACTIVE_STAGE === 'REALISASI') return renderCardRealisasi(r);
   if (ACTIVE_STAGE === 'CETAK') return renderCardCetak(r);
+  if (ACTIVE_STAGE === 'PENGECUALIAN') return renderCardPengecualian(r);
   const perluKasbon = ACTIVE_STAGE === 'FINANCE_STAFF';
   return `
     <div class="card" style="margin-bottom:0" id="card-${r.id}" data-cari="${esc([r.nama_user, r.id_user, r.region, r.diajukan_oleh, r.keterangan].join(' ').toLowerCase())}">
@@ -750,6 +756,53 @@ function renderCardCetak(r) {
     </div>`;
 }
 
+function renderCardPengecualian(r) {
+  const bulan = (r.bulan_advance === null || r.bulan_advance === undefined || r.bulan_advance === '')
+    ? 'Tidak ada CN Off dalam 3 bulan terakhir'
+    : 'Setara ' + (Math.round(Number(r.bulan_advance) * 10) / 10).toLocaleString('id-ID') + ' bulan CN Off';
+  return `
+    <div class="card" style="margin-bottom:0" id="card-${r.id}" data-cari="${esc([r.nama_user, r.id_user, r.region, r.diajukan_oleh, r.keterangan].join(' ').toLowerCase())}">
+      ${kepalaKartu(r)}
+      <div class="req-tgl" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFE9E9;color:#B3261E"><b>Advance melebihi batas.</b> ${esc(bulan)}.</div>
+      <div class="req-tgl" style="margin-top:6px"><b>Alasan pengecualian:</b> ${esc(r.alasan_pengecualian) || '-'}</div>
+      <div class="req-tgl">Kalau dibuka, saldo dokter dipotong sekarang dan CN masuk alur persetujuan normal dari awal.</div>
+      <label>Catatan (wajib untuk Tolak)</label>
+      <input type="text" id="catatan-${r.id}" placeholder="Catatan...">
+      <div class="btnrow">
+        <button class="btn btn-ok" onclick="prosesPengecualian(${r.id}, 'buka')">🔓 Buka Kunci</button>
+        <button class="btn btn-no" onclick="prosesPengecualian(${r.id}, 'tolak')">✗ Tolak</button>
+      </div>
+      <div class="banner" id="banner-${r.id}"></div>
+    </div>`;
+}
+
+async function prosesPengecualian(id, keputusan) {
+  const banner = document.getElementById(`banner-${id}`);
+  const catatan = document.getElementById(`catatan-${id}`).value.trim();
+  if (keputusan === 'tolak' && !catatan) { banner.className = 'banner show err'; banner.textContent = 'Isi alasan penolakan dulu.'; return; }
+  const r = CARD_DATA[id] || {};
+  if (!confirm((keputusan === 'buka' ? 'Buka kunci CN ' : 'Tolak CN ') + rupiah(r.jumlah_diminta) + ' untuk ' + (r.nama_user || r.id_user || '') + '?'
+    + (keputusan === 'buka' ? '\n\nSaldo dokter akan dipotong sekarang.' : ''))) return;
+  banner.className = 'banner show'; banner.textContent = 'Memproses...';
+  try {
+    const hasil = await panggil(FN_PENGECUALIAN, { id, keputusan, catatan });
+    if (hasil.error) { banner.className = 'banner show err'; banner.textContent = hasil.error; return; }
+    banner.className = 'banner show ok';
+    banner.textContent = keputusan === 'buka' ? 'Kunci dibuka. CN masuk alur persetujuan.' : 'Ditolak.';
+    setTimeout(() => { muatBadge(); loadList(); }, 600);
+  } catch (e) { banner.className = 'banner show err'; banner.textContent = 'Gagal: ' + e.message; }
+}
+
+// Jumlah CN yang menunggu pengecualian, ditampilkan sebagai angka merah di tab
+async function muatBadge() {
+  if (!STAGE_SCOPE.PENGECUALIAN) return;
+  try {
+    const h = await panggil(FN_DAFTAR, { tahap: 'PENGECUALIAN' });
+    BADGE.PENGECUALIAN = (h && h.data) ? h.data.length : 0;
+    renderTabs();
+  } catch (e) { /* abaikan: hanya penanda */ }
+}
+
 function renderCardRelease(r) {
   return `
     <div class="card" style="margin-bottom:0" id="card-${r.id}" data-cari="${esc([r.nama_user, r.id_user, r.region, r.diajukan_oleh, r.keterangan].join(' ').toLowerCase())}">
@@ -913,6 +966,7 @@ function logout() {
 
 renderTabs();
 loadList();
+muatBadge();
 </script>
 <div id="printArea"></div>
 <script>

@@ -155,6 +155,8 @@
   .item-inv .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .item-inv label{margin:0 0 4px;font-size:11px}
   .item-inv input[type=number]{width:100%;min-width:0;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;font-size:14px;font-family:inherit;text-align:right;background:#FBFAFE}
+  .item-inv .hasil{font-size:12px;color:var(--muted);margin-top:4px;text-align:right}
+  .item-inv input:disabled{opacity:.55}
   .item-inv input.ubah{border-color:var(--amber);background:#FFF8E8}
   .item-inv .bawah{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
   .item-inv .bawah input[type=text]{flex:1 1 180px;padding:9px 10px;font-size:13px}
@@ -185,7 +187,7 @@
 
   <div class="hero">
     <h1>Koreksi Invoice</h1>
-    <p>Cari nomor invoice, lalu ubah CN Off dan CN On. Saldo dan rekap bulanan ikut menyesuaikan.</p>
+    <p>Cari nomor invoice, lalu ubah persen CN Off dan CN On. Value, saldo, dan rekap bulanan ikut menyesuaikan.</p>
   </div>
 
   <div class="section">
@@ -215,7 +217,7 @@
       <label style="margin-top:0">Nomor invoice (boleh sebagian, minimal 3 karakter)</label>
       <input type="text" id="cariInput" placeholder="Contoh: INV-2026-001234" autocomplete="off" onkeydown="if(event.key==='Enter')cari()">
       <div class="aksi"><button class="btn-sm btn-primary" id="btnCari" onclick="cari()">Cari</button></div>
-      <div class="catatan">Satu invoice bisa terdiri dari beberapa baris produk. Ubah baris yang perlu saja. Yang berubah hanya Value Off dan Value On. Revenue dan Bonus tidak ikut berubah.</div>
+      <div class="catatan">Satu invoice bisa terdiri dari beberapa baris produk. Ubah baris yang perlu saja. Isi persen CN Off dan CN On, Value dihitung otomatis dari Revenue. Revenue dan Bonus tidak ikut berubah.</div>
     </div>
 
     <div id="hasil"></div>
@@ -331,6 +333,7 @@ async function cari() {
     if (!BARIS.length) { area.innerHTML = '<div class="card"><div class="empty">Invoice tidak ditemukan.</div></div>'; return; }
     area.innerHTML = '<div class="catatan" style="margin:0 0 8px">' + BARIS.length + ' baris ditemukan' + (BARIS.length >= 200 ? ' (dibatasi 200, persempit pencarian)' : '') + '.</div>'
       + BARIS.map(kartu).join('');
+    BARIS.forEach(r => tandai(String(r.id)));
   } catch (e) { area.innerHTML = '<div class="card"><div class="empty">Gagal terhubung. Coba lagi.</div></div>'; }
 }
 
@@ -341,8 +344,8 @@ function kartu(r) {
     + '<div class="sub">' + esc(r.nama_user || '-') + ' (' + esc(r.id_user || '-') + ') · ' + esc(r.region || '-') + ' · ' + tgl(r.tanggal_invoice)
     + '<br>' + esc(r.nama_produk || r.kode_produk || '-') + ' · Revenue Rp ' + angka(r.revenue) + ' · Bonus Rp ' + angka(r.value_bonus) + '</div>'
     + '<div class="grid3">'
-    + '<div><label>CN Off (Value Off)</label><input type="number" inputmode="decimal" step="any" min="0" id="off-' + i + '" value="' + Number(r.value_off || 0) + '" oninput="tandai(\'' + i + '\')"></div>'
-    + '<div><label>CN On (Value On)</label><input type="number" inputmode="decimal" step="any" min="0" id="on-' + i + '" value="' + Number(r.value_on || 0) + '" oninput="tandai(\'' + i + '\')"></div>'
+    + '<div><label>CN Off (%)</label><input type="number" inputmode="decimal" step="any" min="0" id="off-' + i + '" value="' + pctAwal(r, 'off') + '"' + (Number(r.revenue) > 0 ? '' : ' disabled') + ' oninput="tandai(\'' + i + '\')"><div class="hasil" id="voff-' + i + '"></div></div>'
+    + '<div><label>CN On (%)</label><input type="number" inputmode="decimal" step="any" min="0" id="on-' + i + '" value="' + pctAwal(r, 'on') + '"' + (Number(r.revenue) > 0 ? '' : ' disabled') + ' oninput="tandai(\'' + i + '\')"><div class="hasil" id="von-' + i + '"></div></div>'
     + '</div>'
     + '<div class="bawah"><input type="text" id="alasan-' + i + '" placeholder="Alasan koreksi (wajib)" maxlength="300">'
     + '<button class="btn-sm btn-primary" id="btn-' + i + '" onclick="simpan(\'' + i + '\')">Simpan</button></div>'
@@ -350,25 +353,43 @@ function kartu(r) {
     + '</div>';
 }
 
+// Persen awal diambil dari Value / Revenue (2 desimal). Kalau persen tidak diubah, Value lama dipakai apa adanya.
+function pctAwal(r, j) {
+  const rev = Number(r.revenue) || 0, v = Number(j === 'off' ? r.value_off : r.value_on) || 0;
+  return rev > 0 ? (Math.round(v / rev * 10000) / 100) : 0;
+}
+function nilaiBaru(r, j, pctStr) {
+  const rev = Number(r.revenue) || 0, lama = Number(j === 'off' ? r.value_off : r.value_on) || 0;
+  const p = Number(pctStr);
+  if (rev <= 0) return lama;
+  if (Math.abs(p - pctAwal(r, j)) < 1e-9) return lama;
+  return Math.round(rev * p / 100);
+}
 function tandai(i) {
   const r = BARIS.find(x => String(x.id) === i); if (!r) return;
-  const o = document.getElementById('off-' + i), n = document.getElementById('on-' + i);
-  o.classList.toggle('ubah', Number(o.value) !== Number(r.value_off || 0));
-  n.classList.toggle('ubah', Number(n.value) !== Number(r.value_on || 0));
+  [['off', 'value_off'], ['on', 'value_on']].forEach(([j, kol]) => {
+    const el = document.getElementById(j + '-' + i), out = document.getElementById('v' + j + '-' + i);
+    const ok = el.value !== '' && !isNaN(Number(el.value)) && Number(el.value) >= 0;
+    const v = ok ? nilaiBaru(r, j, el.value) : null;
+    el.classList.toggle('ubah', ok && v !== (Number(r[kol]) || 0));
+    out.textContent = !(Number(r.revenue) > 0) ? 'Revenue 0, tidak bisa dihitung dari persen'
+      : ok ? ('= Rp ' + angka(v) + (v !== (Number(r[kol]) || 0) ? ' (semula Rp ' + angka(r[kol]) + ')' : '')) : 'Isi angka persen';
+  });
 }
 
 async function simpan(i) {
   const r = BARIS.find(x => String(x.id) === i); if (!r) return;
   const ket = document.getElementById('ket-' + i);
-  const off = document.getElementById('off-' + i).value, on = document.getElementById('on-' + i).value;
+  const offP = document.getElementById('off-' + i).value, onP = document.getElementById('on-' + i).value;
   const alasan = document.getElementById('alasan-' + i).value.trim();
   const tanya = (v) => (v === '' || isNaN(Number(v)) || Number(v) < 0);
   ket.className = 'ket';
-  if (tanya(off) || tanya(on)) { ket.className = 'ket err'; ket.textContent = 'CN Off dan CN On harus angka 0 atau lebih.'; return; }
-  if (Number(off) === Number(r.value_off || 0) && Number(on) === Number(r.value_on || 0)) { ket.className = 'ket err'; ket.textContent = 'Belum ada angka yang diubah.'; return; }
+  if (tanya(offP) || tanya(onP)) { ket.className = 'ket err'; ket.textContent = 'Persen CN Off dan CN On harus angka 0 atau lebih.'; return; }
+  const off = nilaiBaru(r, 'off', offP), on = nilaiBaru(r, 'on', onP);
+  if (Number(off) === Number(r.value_off || 0) && Number(on) === Number(r.value_on || 0)) { ket.className = 'ket err'; ket.textContent = 'Belum ada persen yang diubah.'; return; }
   if (alasan.length < 3) { ket.className = 'ket err'; ket.textContent = 'Alasan koreksi wajib diisi.'; return; }
   const dOff = Number(off) - Number(r.value_off || 0);
-  if (!confirm('Simpan koreksi invoice ' + r.nomor_invoice + '?\n\nCN Off: Rp ' + angka(r.value_off) + ' menjadi Rp ' + angka(off)
+  if (!confirm('Simpan koreksi invoice ' + r.nomor_invoice + '?\n\nCN Off: ' + pctAwal(r, 'off') + '% menjadi ' + Number(offP) + '%\nCN On: ' + pctAwal(r, 'on') + '% menjadi ' + Number(onP) + '%\n\nCN Off: Rp ' + angka(r.value_off) + ' menjadi Rp ' + angka(off)
     + '\nCN On: Rp ' + angka(r.value_on) + ' menjadi Rp ' + angka(on)
     + '\n\nSaldo ' + (r.nama_user || r.id_user || '') + ' akan berubah ' + (dOff >= 0 ? '+' : '-') + 'Rp ' + angka(Math.abs(dOff)) + '.')) return;
   const btn = document.getElementById('btn-' + i); btn.disabled = true; btn.textContent = 'Menyimpan...';
@@ -376,7 +397,8 @@ async function simpan(i) {
     const h = await panggil('Koreksi_Invoice', { aksi: 'simpan', id: r.id, value_off: Number(off), value_on: Number(on), alasan });
     if (h.error) { ket.className = 'ket err'; ket.textContent = h.error; }
     else {
-      r.value_off = Number(off); r.value_on = Number(on); tandai(i);
+      r.value_off = Number(off); r.value_on = Number(on);
+      document.getElementById('off-' + i).value = pctAwal(r, 'off'); document.getElementById('on-' + i).value = pctAwal(r, 'on'); tandai(i);
       ket.className = 'ket ok';
       ket.textContent = 'Tersimpan.' + (h.saldo_baru !== undefined && h.saldo_baru !== null ? ' Saldo user sekarang Rp ' + angka(h.saldo_baru) + '.' : '')
         + ((h.rekap_bulanan_diperbarui === false || h.saldo_diperbarui === false) ? ' Catatan: rekap bulanan atau saldo user ini tidak ditemukan, jalankan Bangun Ulang Rekap dan Saldo.' : '');

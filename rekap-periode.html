@@ -248,6 +248,7 @@
       <div class="aksi">
         <button class="btn-sm btn-primary" id="btnMuat" onclick="muat()">Tampilkan Rekap</button>
         <button class="btn-sm btn-ink" id="btnCetak" onclick="window.print()" disabled>Cetak</button>
+        <button class="btn-sm btn-ink" id="btnExcel" onclick="unduhExcel()">Unduh Excel</button>
       </div>
       <div class="ket" id="ket"></div>
     </div>
@@ -257,6 +258,7 @@
 </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="nama-jabatan.js"></script>
 <script>
 const SUPABASE_URL = "https://larbyekmthmdkdcpdbcc.supabase.co";
@@ -386,6 +388,36 @@ async function muat() {
     }
   } catch (e) { document.getElementById('hasil').innerHTML = ''; ket.className = 'ket err'; ket.textContent = 'Gagal terhubung. Coba lagi.'; }
   btn.disabled = false; btn.textContent = 'Tampilkan Rekap';
+}
+
+// Unduh Excel: satu baris per CN dengan header seperti file Import CN Lama (untuk direkap di Excel / Google Sheet).
+// Hanya untuk rekap. Jangan diimpor kembali lewat Import CN Lama: CN yang dibuat di aplikasi akan terhitung dua kali.
+async function unduhExcel() {
+  const dari = document.getElementById('dari').value, sampai = document.getElementById('sampai').value;
+  const ket = document.getElementById('ket'); ket.className = 'ket'; ket.textContent = '';
+  if (!dari || !sampai || dari > sampai) { ket.className = 'ket err'; ket.textContent = 'Isi tanggal awal dan akhir dengan benar dulu.'; return; }
+  const btn = document.getElementById('btnExcel'); btn.disabled = true; btn.textContent = 'Menyiapkan...';
+  try {
+    const h = await panggil('Rekap_Periode', { aksi: 'ekspor', dari, sampai, termasuk_ditolak: document.getElementById('cekTolak').checked });
+    if (h.error) { ket.className = 'ket err'; ket.textContent = h.error; }
+    else {
+      const pilih = document.getElementById('pilihRegion').value;
+      const data = (h.data || []).filter(r => !pilih || r.REGION === pilih);
+      if (!data.length) { ket.className = 'ket err'; ket.textContent = 'Tidak ada CN pada periode ini.'; }
+      else {
+        const nama = 'Pengajuan_CN_' + dari + '_sd_' + sampai + (pilih ? '_' + pilih.replace(/[^A-Za-z0-9]+/g, '-') : '') + '.xlsx';
+        if (typeof XLSX === 'undefined') { ket.className = 'ket err'; ket.textContent = 'Pustaka Excel belum termuat. Periksa koneksi internet lalu coba lagi.'; }
+        else {
+          const ws = XLSX.utils.json_to_sheet(data);
+          ws['!cols'] = Object.keys(data[0]).map(k => ({ wch: Math.min(40, Math.max(k.length + 2, 12)) }));
+          const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'CN');
+          XLSX.writeFile(wb, nama);
+          ket.className = 'ket ok'; ket.textContent = data.length + ' CN diunduh: ' + nama + '. File ini untuk rekap saja, jangan diimpor kembali ke Import CN Lama.';
+        }
+      }
+    }
+  } catch (e) { ket.className = 'ket err'; ket.textContent = 'Gagal terhubung. Coba lagi.'; }
+  btn.disabled = false; btn.textContent = 'Unduh Excel';
 }
 
 function bulanSingkat(ym) { if (!ym) return ''; const [y, m] = ym.split('-'); return BLN[parseInt(m, 10) - 1] + ' ' + y; }

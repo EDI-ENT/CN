@@ -237,6 +237,7 @@
     #printArea th{background:#1c3144;color:#fff;padding:5px 7px;text-align:left}
     #printArea td{padding:5px 7px;border-bottom:1px solid #ddd}
   }
+  .catatan-kecil{font-size:12px;color:var(--muted);margin-top:6px}
   .btn-hapus-file{margin-top:6px;padding:4px 10px;background:none;border:1.5px solid var(--line);border-radius:8px;color:var(--pink);font-size:11.5px;font-weight:700;cursor:pointer}
   .btn-cetak-nota{margin-top:8px;padding:5px 11px;background:var(--violet-dark);color:#fff;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer}
 
@@ -370,6 +371,12 @@
         <label>Upload Surat Jaminan (wajib)</label>
         <input type="file" id="guaranteeFile" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,.pdf,.jpg,.jpeg,.png,.webp,.heic">
         <button type="button" class="btn-hapus-file" onclick="document.getElementById('guaranteeFile').value=''">✕ Hapus file</button>
+      </div>
+
+      <div class="hide" id="pengecualianWrap">
+        <label>Alasan pengecualian (wajib)</label>
+        <textarea id="alasanPengecualian" rows="2" placeholder="Jelaskan kenapa advance ini perlu melebihi batas..."></textarea>
+        <div class="catatan-kecil">Pengajuan ini akan dikirim ke Jr Finance Manager untuk dibuka kuncinya. Saldo dokter baru dipotong setelah disetujui dibuka.</div>
       </div>
 
       <label>Keterangan / Keperluan</label>
@@ -625,6 +632,9 @@ function pilihUser(idx) {
   document.getElementById('kelayakanBanner').className = 'banner';
   document.getElementById('submitBanner').className = 'banner';
   document.getElementById('jumlahInput').value = '';
+  document.getElementById('guaranteeWrap').classList.add('hide');
+  atur_pengecualian(false);
+  KELAYAKAN = null;
   document.getElementById('keteranganInput').value = '';
 }
 
@@ -654,11 +664,19 @@ document.getElementById('jumlahInput').addEventListener('input', function () {
   if (!jumlah || jumlah <= 0) {
     document.getElementById('kelayakanBanner').className = 'banner';
     document.getElementById('guaranteeWrap').classList.add('hide');
+    atur_pengecualian(false);
     KELAYAKAN = null;
     return;
   }
   debounceTimer = setTimeout(() => cekKelayakan(jumlah), 450);
 });
+
+// Advance melebihi batas: pengajuan jadi "Ajukan Pengecualian" (diputuskan Jr Finance Manager)
+function atur_pengecualian(aktif) {
+  document.getElementById('pengecualianWrap').classList.toggle('hide', !aktif);
+  const btn = document.getElementById('btnSubmit');
+  if (btn && !btn.disabled) btn.textContent = aktif ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
+}
 
 async function cekKelayakan(jumlah) {
   const banner = document.getElementById('kelayakanBanner');
@@ -678,13 +696,15 @@ async function cekKelayakan(jumlah) {
     }
     const guaranteeWrap = document.getElementById('guaranteeWrap');
     if (hasil.selisih > 0) {
-      banner.className = hasil.perluGuarantee ? 'banner show warn' : 'banner show warn';
+      banner.className = hasil.terkunci ? 'banner show err' : 'banner show warn';
       banner.textContent = hasil.pesan;
       guaranteeWrap.classList.toggle('hide', !hasil.perluGuarantee);
+      atur_pengecualian(!!hasil.terkunci);
     } else {
       banner.className = 'banner show ok';
       banner.textContent = 'Saldo mencukupi, siap diajukan.';
       guaranteeWrap.classList.add('hide');
+      atur_pengecualian(false);
     }
   } catch (e) {
     banner.className = 'banner show err';
@@ -719,6 +739,12 @@ async function submitCN() {
 
   const btn = document.getElementById('btnSubmit');
   const perluGuarantee = !!(KELAYAKAN && KELAYAKAN.perluGuarantee);
+  const pengecualian = !!(KELAYAKAN && KELAYAKAN.terkunci);
+  const alasanPengecualian = document.getElementById('alasanPengecualian').value.trim();
+  if (pengecualian && alasanPengecualian.length < 3) {
+    banner.className = 'banner show err'; banner.textContent = 'Isi alasan pengecualian dulu.'; return;
+  }
+  const labelTombol = () => pengecualian ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
 
   // Kalau wajib Surat Jaminan, pastikan filenya sudah dipilih SEBELUM lanjut
   const fileInput = document.getElementById('guaranteeFile');
@@ -747,7 +773,7 @@ async function submitCN() {
       if (hasilUpload.error) {
         banner.className = 'banner show err';
         banner.textContent = 'Gagal upload Surat Jaminan: ' + hasilUpload.error;
-        btn.disabled = false; btn.textContent = 'Ajukan Sekarang';
+        btn.disabled = false; btn.textContent = labelTombol();
         return;
       }
       linkGuarantee = hasilUpload.link;
@@ -764,7 +790,9 @@ async function submitCN() {
       region_pengaju: SELECTED.region,
       area_pengaju: SELECTED.area,
       perlu_guarantee: perluGuarantee,
-      link_guarantee: linkGuarantee
+      link_guarantee: linkGuarantee,
+      ajukan_pengecualian: pengecualian,
+      alasan_pengecualian: pengecualian ? alasanPengecualian : undefined
     });
     if (hasil.error) {
       banner.className = 'banner show err';
@@ -772,7 +800,9 @@ async function submitCN() {
     } else {
       banner.className = 'banner show ok';
       const LABEL_TAHAP = { DM: 'DM', SM: 'SM', FINANCE_STAFF: 'Finance Staff' };
-      banner.textContent = 'Berhasil diajukan! Menunggu approval ' + (LABEL_TAHAP[hasil.tahap_awal] || '') + '.';
+      banner.textContent = hasil.pengecualian
+        ? 'Pengecualian diajukan. Menunggu keputusan Jr Finance Manager. Saldo dokter belum dipotong.'
+        : 'Berhasil diajukan! Menunggu approval ' + (LABEL_TAHAP[hasil.tahap_awal] || '') + '.';
       // Jumlah & keterangan dikosongkan (pengajuan baru biasanya beda nominal/keperluan),
       // tapi Nama Pengaju SENGAJA dibiarkan terisi (lihat localStorage di atas)
       document.getElementById('jumlahInput').value = '';
@@ -780,10 +810,12 @@ async function submitCN() {
       document.getElementById('kelayakanBanner').className = 'banner';
       document.getElementById('guaranteeWrap').classList.add('hide');
       document.getElementById('guaranteeFile').value = '';
+      document.getElementById('alasanPengecualian').value = '';
+      atur_pengecualian(false);
       KELAYAKAN = null;
       // Saldo user sudah terpotong begitu CN diajukan — perbarui angka di kartu user
       // supaya tidak menampilkan saldo lama (bisa jadi minus)
-      if (typeof hasil.saldo_baru === 'number') {
+      if (typeof hasil.saldo_baru === 'number' && !hasil.pengecualian) {
         SELECTED.saldo = hasil.saldo_baru;
         const elSaldo = document.querySelector('#userChip .saldo-val');
         if (elSaldo) elSaldo.textContent = rupiah(hasil.saldo_baru);
@@ -794,7 +826,7 @@ async function submitCN() {
     banner.className = 'banner show err';
     banner.textContent = 'Gagal: ' + e.message;
   }
-  btn.disabled = false; btn.textContent = 'Ajukan Sekarang';
+  btn.disabled = false; btn.textContent = (KELAYAKAN && KELAYAKAN.terkunci) ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
 }
 
 // ===== Riwayat =====
