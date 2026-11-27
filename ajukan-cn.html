@@ -675,7 +675,7 @@ document.getElementById('jumlahInput').addEventListener('input', function () {
 function atur_pengecualian(aktif) {
   document.getElementById('pengecualianWrap').classList.toggle('hide', !aktif);
   const btn = document.getElementById('btnSubmit');
-  if (btn && !btn.disabled) btn.textContent = aktif ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
+  if (btn && !btn.disabled) btn.textContent = aktif ? 'Ajukan ke Finance' : 'Ajukan Sekarang';
 }
 
 async function cekKelayakan(jumlah) {
@@ -744,7 +744,7 @@ async function submitCN() {
   if (pengecualian && alasanPengecualian.length < 3) {
     banner.className = 'banner show err'; banner.textContent = 'Isi alasan pengecualian dulu.'; return;
   }
-  const labelTombol = () => pengecualian ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
+  const labelTombol = () => pengecualian ? 'Ajukan ke Finance' : 'Ajukan Sekarang';
 
   // Kalau wajib Surat Jaminan, pastikan filenya sudah dipilih SEBELUM lanjut
   const fileInput = document.getElementById('guaranteeFile');
@@ -826,7 +826,7 @@ async function submitCN() {
     banner.className = 'banner show err';
     banner.textContent = 'Gagal: ' + e.message;
   }
-  btn.disabled = false; btn.textContent = (KELAYAKAN && KELAYAKAN.terkunci) ? 'Ajukan Pengecualian ke Jr Finance' : 'Ajukan Sekarang';
+  btn.disabled = false; btn.textContent = (KELAYAKAN && KELAYAKAN.terkunci) ? 'Ajukan ke Finance' : 'Ajukan Sekarang';
 }
 
 // ===== Riwayat =====

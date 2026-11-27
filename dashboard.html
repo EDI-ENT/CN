@@ -87,6 +87,13 @@
     #printArea table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
     #printArea th{background:#1c3144;color:#fff;padding:5px 7px;text-align:left}
     #printArea td{padding:5px 7px;border-bottom:1px solid #ddd}
+    body.cetak-minus #printArea table{font-size:8.5px}
+    body.cetak-minus #printArea th{padding:4px 3px;background:#1c3144;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body.cetak-minus #printArea td{padding:3px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body.cetak-minus #printArea .minus-info{font-size:10px;color:#555;margin-bottom:8px}
+    body.cetak-minus #printArea tr{page-break-inside:avoid}
+    body.cetak-minus #printArea td div{color:#555}
+    body.cetak-minus #printArea [style*="white-space:nowrap"]{white-space:normal!important}
   }
 
   /* Menu dan tata letak: sidebar kiri di layar lebar, chip yang bisa digeser di HP */
@@ -591,18 +598,26 @@ function exportMinus(perRegion) {
   XLSX.writeFile(wb, nama + '.xlsx');
 }
 
+// PDF Saldo Minus: dicetak lewat dialog print browser (pilih "Simpan sebagai PDF"), landscape.
+// Cara ini menggantikan html2pdf yang menghasilkan halaman kosong untuk tabel lebar.
 function pdfMinus() {
-  if (!MINUS || typeof html2pdf === 'undefined') { alert('Fitur PDF belum siap.'); return; }
+  if (!MINUS) { alert('Data belum siap.'); return; }
   const baris = saringMinus(false);
   if (!baris.length) { alert('Tidak ada data untuk dibuat PDF.'); return; }
   const reg = document.getElementById('minusRegion').value;
-  const el = document.createElement('div');
-  el.style.cssText = 'padding:8px;font-family:Arial,sans-serif;background:#fff;color:#1B1030';
-  el.innerHTML = `<h3 style="margin:0 0 4px">User Saldo Minus${reg ? ' - ' + esc(reg) : ''}</h3>
-    <div style="font-size:11px;color:#666;margin-bottom:8px">${baris.length} user · total ${rupiah(baris.reduce((n, r) => n + r.saldo, 0))} · data sales sampai ${MINUS.bulan_terakhir_data ? labelBulan(MINUS.bulan_terakhir_data) : '-'} · dibuat ${new Date().toLocaleString('id-ID')}</div>` +
-    document.getElementById('listMinus').innerHTML;
-  el.querySelectorAll('td[style*="sticky"], th[style*="sticky"]').forEach(x => { x.style.position = 'static'; });
-  html2pdf().set({ margin: 6, filename: 'User_Saldo_Minus' + (reg ? '_' + reg.replace(/[^\w+]+/g, '_') : '') + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).from(el).save();
+  const area = document.getElementById('printArea');
+  area.innerHTML = `<div class="minus-cetak"><h2>User Saldo Minus${reg ? ' - ' + esc(reg) : ''}</h2>
+    <div class="minus-info">${baris.length} user · total ${rupiah(baris.reduce((n, r) => n + r.saldo, 0))} · data sales sampai ${MINUS.bulan_terakhir_data ? labelBulan(MINUS.bulan_terakhir_data) : '-'} · dibuat ${new Date().toLocaleString('id-ID')}</div>` +
+    document.getElementById('listMinus').innerHTML + '</div>';
+  area.querySelectorAll('[style*="sticky"]').forEach(x => { x.style.position = 'static'; });
+  // Kertas landscape hanya untuk cetak ini (cetak Rekap lain tetap portrait)
+  const gayaHalaman = document.createElement('style');
+  gayaHalaman.textContent = '@page{size:A4 landscape;margin:8mm}';
+  document.head.appendChild(gayaHalaman);
+  document.body.classList.add('printing', 'cetak-minus');
+  const selesai = () => { document.body.classList.remove('printing', 'cetak-minus'); area.innerHTML = ''; gayaHalaman.remove(); window.removeEventListener('afterprint', selesai); };
+  window.addEventListener('afterprint', selesai);
+  window.print();
 }
 
 // ===== Top 10 Saldo =====
