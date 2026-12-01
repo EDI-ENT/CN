@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
   :root{
     --bg:#F4F1FB; --paper:#FFFFFF; --ink:#1B1030; --muted:#6E6487; --line:#E7E1F7;
@@ -86,7 +85,17 @@
     #printArea h2{font-size:16px;color:#1c3144;margin-bottom:10px}
     #printArea table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:16px}
     #printArea th{background:#1c3144;color:#fff;padding:5px 7px;text-align:left}
-    #printArea td{padding:5px 7px;border-bottom:1px solid #ddd}
+    #printArea td{padding:4px 6px;border-bottom:1px solid #ddd;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    #printArea th{-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:5px 6px}
+    #printArea table{font-size:10px}
+    #printArea thead{display:table-header-group}
+    #printArea tfoot{display:table-row-group}
+    #printArea tr{break-inside:avoid}
+    #printArea .card{box-shadow:none;border:1px solid #ddd;border-radius:10px;padding:12px;margin-bottom:12px;background:#fff;break-inside:auto}
+    #printArea .tbl-wrap{overflow:visible}
+    #printArea .kepala-lap h3{font-size:15px}
+    #printArea .aksi{display:none!important}
+    #printArea td.num,#printArea th.num{text-align:right}
   }
 </style>
 <style>
@@ -390,8 +399,8 @@ function render(h) {
     <div id="laporan">
     <div class="card">
       <div class="aksi" style="justify-content:flex-end;margin-top:0">
-        <button class="btn-sm btn-ink" onclick="window.print()">🖨 Cetak</button>
-        <button class="btn-sm" style="background:#B3261E;color:#fff" onclick="unduhPDF()">📄 Download PDF</button>
+        <button class="btn-sm btn-ink" onclick="cetakLaporan()">🖨 Cetak</button>
+        <button class="btn-sm" style="background:#B3261E;color:#fff" onclick="cetakLaporan()" title="Pilih tujuan Simpan sebagai PDF di dialog cetak">📄 Simpan PDF</button>
         <button class="btn-sm btn-lime" onclick="unduhExcel()">⬇ Download Excel</button>
       </div>
       <div class="kepala-lap" style="display:flex;gap:28px;flex-wrap:wrap;margin-top:6px">
@@ -426,11 +435,22 @@ function render(h) {
     </div>`;
 }
 
-function unduhPDF() {
-  if (!LAPORAN || typeof html2pdf === 'undefined') { alert('Fitur PDF belum siap. Gunakan tombol Cetak lalu pilih Save as PDF.'); return; }
-  const el = document.getElementById('laporan');
-  const aman = String(LAPORAN.user.nama_user || LAPORAN.user.id_user).replace(/[^\w]+/g, '_').slice(0, 40);
-  html2pdf().set({ margin: 8, filename: 'Laporan_' + aman + '.pdf', image: { type: 'jpeg', quality: 0.95 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' } }).from(el).save();
+// Cetak / Simpan PDF: isi laporan (ringkasan, tabel per bulan lengkap dengan Total, dan Rincian CN) disalin ke area cetak
+// supaya hanya laporan yang tercetak, tanpa menu dan tombol. Untuk PDF pilih tujuan "Simpan sebagai PDF" di dialog cetak.
+function cetakLaporan() {
+  const src = document.getElementById('laporan');
+  if (!src) return;
+  let area = document.getElementById('printArea');
+  if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
+  area.innerHTML = src.innerHTML;
+  area.querySelectorAll('.aksi').forEach(x => x.remove());
+  const gaya = document.createElement('style');
+  gaya.textContent = '@page{size:A4 landscape;margin:8mm}';
+  document.head.appendChild(gaya);
+  document.body.classList.add('printing');
+  const selesai = () => { document.body.classList.remove('printing'); area.innerHTML = ''; gaya.remove(); window.removeEventListener('afterprint', selesai); };
+  window.addEventListener('afterprint', selesai);
+  window.print();
 }
 
 function unduhExcel() {
