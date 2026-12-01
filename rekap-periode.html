@@ -429,7 +429,9 @@ function statusTeks(s) { return (window.NJ && NJ.status) ? NJ.status(s) : s; }
 function blokTtd() {
   const jr = (window.NJ && NJ.nama) ? NJ.nama('JR_FINANCE_MANAGER', 'Jr Finance Manager') : 'Jr Finance Manager';
   const k = (peran, jab) => '<div class="kotak"><div class="peran">' + peran + '</div><div class="jabatan">' + esc(jab) + '</div><div class="ruang"></div><div class="garis">Nama jelas</div><div class="tgl">Tanggal: ____ / ____ / ________</div></div>';
-  return '<div class="ttd">' + k('Dibuat oleh', 'Finance Staff') + k('Diperiksa oleh', jr) + k('Disetujui oleh', 'BOM') + k('Disetujui oleh', 'Direktur') + '</div>';
+  const spv = DATA && DATA.spv_aktif;
+  const spvNama = (window.NJ && NJ.nama) ? NJ.nama('SPV_FINANCE', 'SPV Finance') : 'SPV Finance';
+  return '<div class="ttd"' + (spv ? ' style="grid-template-columns:repeat(5,minmax(0,1fr))"' : '') + '>' + k('Dibuat oleh', 'Finance Staff') + (spv ? k('Diperiksa oleh', spvNama) : '') + k('Diperiksa oleh', jr) + k('Disetujui oleh', 'BOM') + k('Disetujui oleh', 'Direktur') + '</div>';
 }
 function tampil() {
   const area = document.getElementById('hasil');
@@ -460,7 +462,7 @@ function tampil() {
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1, fs=peran.indexOf('FINANCE_STAFF')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'rekap-periode.html':admin||jr||fs,'koreksi-invoice.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){
     var t=a.getAttribute('href');

@@ -601,8 +601,8 @@ function renderSearch(query) {
   box.innerHTML = hasil.map((u, i) => `
     <div class="result-item" onclick="pilihUser(${i})" data-idx="${i}">
       <div>
-        <div class="nama">${u.nama_user || '(tanpa nama)'}</div>
-        <div class="sub">${u.id_user} · ${u.region}</div>
+        <div class="nama">${esc(u.nama_user || '(tanpa nama)')}</div>
+        <div class="sub">${esc(u.id_user)} · ${esc(u.region)}</div>
       </div>
       <div class="saldo">${rupiah(u.saldo)}</div>
     </div>
@@ -619,8 +619,8 @@ function pilihUser(idx) {
   SELECTED = box._current[idx];
   document.getElementById('userChip').innerHTML = `
     <div>
-      <div class="nama">${SELECTED.nama_user || '(tanpa nama)'}</div>
-      <div class="sub">${SELECTED.id_user} · ${SELECTED.region}</div>
+      <div class="nama">${esc(SELECTED.nama_user || '(tanpa nama)')}</div>
+      <div class="sub">${esc(SELECTED.id_user)} · ${esc(SELECTED.region)}</div>
     </div>
     <div>
       <div class="saldo-label">Saldo saat ini</div>
@@ -934,6 +934,7 @@ function buatNotaHTML(r) {
     ['DM', r.dm_approver, r.dm_tanggal, r.dm_catatan],
     ['SM', r.sm_approver, r.sm_tanggal, r.sm_catatan],
     ['Finance Staff', r.finance_staff_approver, r.finance_staff_tanggal, r.finance_staff_catatan],
+    [NJ.nama('SPV_FINANCE', 'SPV Finance'), r.spv_finance_approver, r.spv_finance_tanggal, r.spv_finance_catatan],
     [NJ.nama('JR_FINANCE_MANAGER', 'Jr Finance Manager'), r.jr_finance_approver, r.jr_finance_tanggal, r.jr_finance_catatan],
     ['BOM', r.bom_approver, r.bom_tanggal, r.bom_catatan],
     ['Direktur', r.direktur_approver, r.direktur_tanggal, r.direktur_catatan],
@@ -980,7 +981,7 @@ loadRiwayat();
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   // Menu yang hanya muncul bila orangnya memang punya akses
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin,'koreksi-invoice.html':admin||jr,'rekap-periode.html':admin||jr||peran.indexOf('FINANCE_STAFF')>-1};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){

@@ -224,6 +224,7 @@ const FN_APPROVE = {
   DM: "smooth-function",
   SM: "hyper-handler",
   FINANCE_STAFF: "dynamic-worker",
+  SPV_FINANCE: "Approve_SPV",
   JR_FINANCE_MANAGER: "hyper-endpoint",
   BOM: "smooth-service",
   DIREKTUR: "bright-worker"
@@ -232,7 +233,7 @@ const FN_RELEASE = "quick-function";   // Release_CN
 const FN_REALISASI = "Realisasi_CN";
 const FN_PENGECUALIAN = "Pengecualian_CN";
 const STAGE_LABEL = {
-  DM: "DM", SM: "SM", FINANCE_STAFF: "Finance Staff",
+  DM: "DM", SM: "SM", FINANCE_STAFF: "Finance Staff", SPV_FINANCE: "SPV Finance",
   get JR_FINANCE_MANAGER() { return NJ.nama("JR_FINANCE_MANAGER", "Jr Finance Manager"); }, BOM: "Back Office Manager", DIREKTUR: "Direktur",
   RELEASE: "Release", REALISASI: "Realisasi", CETAK: "Siap Cetak", PENGECUALIAN: "Pengecualian"
 };
@@ -493,6 +494,7 @@ function buatNotaHTML(r) {
     ['DM', r.dm_approver, r.dm_tanggal, r.dm_catatan],
     ['SM', r.sm_approver, r.sm_tanggal, r.sm_catatan],
     ['Finance Staff', r.finance_staff_approver, r.finance_staff_tanggal, r.finance_staff_catatan],
+    [NJ.nama('SPV_FINANCE', 'SPV Finance'), r.spv_finance_approver, r.spv_finance_tanggal, r.spv_finance_catatan],
     [NJ.nama('JR_FINANCE_MANAGER', 'Jr Finance Manager'), r.jr_finance_approver, r.jr_finance_tanggal, r.jr_finance_catatan],
     ['BOM', r.bom_approver, r.bom_tanggal, r.bom_catatan],
     ['Direktur', r.direktur_approver, r.direktur_tanggal, r.direktur_catatan],
@@ -528,7 +530,7 @@ function cetakNota(r) {
 const BATAS_MASSAL = 50;
 const NILAI_BESAR = 5000000; // CN di atas ini diberi tanda supaya diperiksa, tidak ikut "Pilih semua"
 
-function bisaMassal() { return ['DM', 'SM', 'JR_FINANCE_MANAGER', 'BOM', 'DIREKTUR', 'RELEASE'].includes(ACTIVE_STAGE); }
+function bisaMassal() { return ['DM', 'SM', 'SPV_FINANCE', 'JR_FINANCE_MANAGER', 'BOM', 'DIREKTUR', 'RELEASE'].includes(ACTIVE_STAGE); }
 function hariIniLokal() { return new Date().toLocaleDateString('en-CA'); }
 function alasanPerhatian(r) {
   const a = [];
@@ -974,7 +976,7 @@ muatBadge();
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   // Menu yang hanya muncul bila orangnya memang punya akses
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin,'koreksi-invoice.html':admin||jr,'rekap-periode.html':admin||jr||peran.indexOf('FINANCE_STAFF')>-1};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){

@@ -183,6 +183,7 @@
 <script>
 const SUPABASE_URL = "https://larbyekmthmdkdcpdbcc.supabase.co";
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxhcmJ5ZWttdGhtZGtkY3BkYmNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAyMjYxNzUsImV4cCI6MjEwNTgwMjE3NX0.0I-fqB1fVLaKR2Dz8jdrccns5tXdjDAqZdHxSwgukNk";
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const FN_CARI_CN = "Cari_CN";
 const FN_EDIT_CN = "Edit_CN";
 
@@ -311,13 +312,13 @@ async function cariCN() {
         <div class="hasil-top">
           <div>
             <div class="hasil-nominal">${rupiah(r.jumlah_diminta)}</div>
-            <div class="hasil-sub">${r.nama_user || '-'} (${r.id_user}) · ${r.region}</div>
-            <div class="hasil-sub">Diajukan oleh ${r.diajukan_oleh || '-'} · ${new Date(r.created_at).toLocaleString('id-ID')}</div>
+            <div class="hasil-sub">${esc(r.nama_user || '-')} (${esc(r.id_user)}) · ${esc(r.region)}</div>
+            <div class="hasil-sub">Diajukan oleh ${esc(r.diajukan_oleh || '-')} · ${new Date(r.created_at).toLocaleString('id-ID')}</div>
           </div>
           <span class="pill ${pillClass(r.status)}">${NJ.status(r.status)}</span>
         </div>
-        <div class="hasil-sub" style="margin-top:8px">${r.keterangan || '-'}</div>
-        ${r.catatan_edit ? `<div class="hasil-sub" style="margin-top:6px;color:var(--amber-ink)">✏️ ${r.catatan_edit}</div>` : ''}
+        <div class="hasil-sub" style="margin-top:8px">${esc(r.keterangan || '-')}</div>
+        ${r.catatan_edit ? `<div class="hasil-sub" style="margin-top:6px;color:var(--amber-ink)">✏️ ${esc(r.catatan_edit)}</div>` : ''}
         <div style="margin-top:10px">
           <button class="btn-sm btn-ink" onclick="toggleEdit(${i})">✏️ Edit</button>
         </div>
@@ -325,9 +326,9 @@ async function cariCN() {
           <label>Jumlah Diminta (Rp)</label>
           <input type="number" id="edit-jumlah-${i}" value="${r.jumlah_diminta}">
           <label>Keterangan</label>
-          <textarea id="edit-ket-${i}" rows="2">${r.keterangan || ''}</textarea>
+          <textarea id="edit-ket-${i}" rows="2">${esc(r.keterangan || '')}</textarea>
           <label>No. Kasbon</label>
-          <input type="text" id="edit-kasbon-${i}" value="${r.no_kasbon || ''}">
+          <input type="text" id="edit-kasbon-${i}" value="${esc(r.no_kasbon || '')}">
           <div style="margin-top:12px">
             <button class="btn btn-primary" onclick="simpanEdit(${i})">💾 Simpan Perubahan</button>
           </div>
@@ -394,7 +395,7 @@ document.getElementById('searchInput').addEventListener('keydown', function (e) 
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   // Menu yang hanya muncul bila orangnya memang punya akses
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin,'koreksi-invoice.html':admin||jr,'rekap-periode.html':admin||jr||peran.indexOf('FINANCE_STAFF')>-1};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){

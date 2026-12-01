@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
   :root{
     --bg:#F4F1FB; --paper:#FFFFFF; --ink:#1B1030; --muted:#6E6487; --line:#E7E1F7;
@@ -420,7 +419,7 @@ async function muatDashboard() {
     tabelRegion.innerHTML = '<tr><td class="empty">Belum ada data.</td></tr>';
   } else {
     tabelRegion.innerHTML = '<tr><th>Region</th><th>Total Sales</th><th>Total CN</th><th>User</th></tr>' +
-      hasil.rekapRegion.map(r => `<tr><td>${r.region || '-'}</td><td>${rupiah(r.totalSales)}</td><td>${rupiah(r.totalCN)}</td><td>${r.jumlahUser}</td></tr>`).join('');
+      hasil.rekapRegion.map(r => `<tr><td>${esc(r.region || '-')}</td><td>${rupiah(r.totalSales)}</td><td>${rupiah(r.totalCN)}</td><td>${r.jumlahUser}</td></tr>`).join('');
   }
 
   muatTopSaldo();
@@ -629,9 +628,9 @@ async function muatTopSaldo() {
     const data = hasil.data || [];
     if (!data.length) { tabel.innerHTML = '<tr><td class="empty">Belum ada data.</td></tr>'; return; }
     tabel.innerHTML = '<tr><th>#</th><th>Nama</th><th>ID User</th><th>Region</th><th>Saldo</th></tr>' +
-      data.map((r, i) => `<tr><td>${i + 1}</td><td>${r.nama_user || '-'}</td><td>${r.id_user}</td><td>${r.region}</td><td>${rupiah(r.saldo)}</td></tr>`).join('');
+      data.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.nama_user || '-')}</td><td>${esc(r.id_user)}</td><td>${esc(r.region)}</td><td>${rupiah(r.saldo)}</td></tr>`).join('');
   } catch (e) {
-    tabel.innerHTML = `<tr><td class="empty">Gagal memuat: ${e.message}</td></tr>`;
+    tabel.innerHTML = `<tr><td class="empty">Gagal memuat: ${esc(e.message)}</td></tr>`;
   }
 }
 
@@ -671,7 +670,7 @@ function buatHTMLLaporan(jenis) {
     html += '<h2>Rekap per Region</h2>';
     html += '<table><tr><th>Region</th><th>Total Sales</th><th>Total CN</th><th>User</th></tr>';
     DATA.rekapRegion.forEach(r => {
-      html += `<tr><td>${r.region || '-'}</td><td>${rupiah(r.totalSales)}</td><td>${rupiah(r.totalCN)}</td><td>${r.jumlahUser}</td></tr>`;
+      html += `<tr><td>${esc(r.region || '-')}</td><td>${rupiah(r.totalSales)}</td><td>${rupiah(r.totalCN)}</td><td>${r.jumlahUser}</td></tr>`;
     });
     html += '</table>';
   }
@@ -688,46 +687,16 @@ function cetak(jenis) {
   setTimeout(() => document.body.classList.remove('printing'), 500);
 }
 
-// ===== Download PDF langsung (tidak lewat dialog print, file PDF ter-download otomatis) =====
-function downloadPDF(jenis, tombol) {
-  if (!DATA) return;
-  const namaFile = jenis === 'bulanan' ? 'Rekap_Bulanan.pdf' : 'Rekap_Region.pdf';
-
-  const kontainer = document.createElement('div');
-  kontainer.style.padding = '16px';
-  kontainer.style.fontFamily = 'Arial, sans-serif';
-  kontainer.innerHTML =
-    '<style>table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:12px}' +
-    'th{background:#5B21B6;color:#fff;padding:6px 8px;text-align:left}' +
-    'td{padding:6px 8px;border-bottom:1px solid #ddd}' +
-    'h2{font-size:16px;color:#1B1030;margin:0 0 10px}</style>' +
-    buatHTMLLaporan(jenis);
-
-  const teksAsli = tombol.textContent;
-  tombol.disabled = true;
-  tombol.textContent = '⏳ Membuat PDF...';
-
-  html2pdf().set({
-    margin: 10,
-    filename: namaFile,
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  }).from(kontainer).save().then(() => {
-    tombol.disabled = false;
-    tombol.textContent = teksAsli;
-  }).catch(() => {
-    tombol.disabled = false;
-    tombol.textContent = teksAsli;
-    alert('Gagal membuat PDF. Coba lagi atau pakai tombol Cetak.');
-  });
-}
+// PDF Rekap Bulanan / Region: lewat dialog cetak browser (pilih "Simpan sebagai PDF"), sama seperti tombol Cetak.
+// Pembuat PDF lama (html2pdf) sering menghasilkan halaman kosong atau terpotong.
+function downloadPDF(jenis) { cetak(jenis); }
 </script>
 <script>
 (function(){
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   // Menu yang hanya muncul bila orangnya memang punya akses
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin,'koreksi-invoice.html':admin||jr,'rekap-periode.html':admin||jr||peran.indexOf('FINANCE_STAFF')>-1};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){

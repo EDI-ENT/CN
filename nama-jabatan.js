@@ -20,7 +20,7 @@
   // Kode peran di sistem -> tulisan yang enak dibaca (PSR_AM menjadi PSR/AM).
   function peran(kode) {
     if (kode === "PSR_AM") return "PSR/AM";
-    var dasar = { DM: "DM", SM: "SM", FINANCE_STAFF: "Finance Staff", JR_FINANCE_MANAGER: "Jr Finance Manager", BOM: "Back Office Manager", DIREKTUR: "Direktur" };
+    var dasar = { DM: "DM", SM: "SM", FINANCE_STAFF: "Finance Staff", SPV_FINANCE: "SPV Finance", JR_FINANCE_MANAGER: "Jr Finance Manager", BOM: "Back Office Manager", DIREKTUR: "Direktur" };
     if (dasar[kode]) return nama(kode, dasar[kode]);
     return String(kode || "").replace(/_/g, " ");
   }

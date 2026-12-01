@@ -564,8 +564,9 @@ function barisWilayah(judul, sub, pemegangHtml, aksiHtml) {
 function renderPusat() {
   document.getElementById('listPusat').innerHTML = D.pusat.map((p, i) =>
     barisWilayah(p.label, '',
-      p.pemegang ? `${esc(p.pemegang)}${chip(p.akun)}` : '<span class="kosong">Belum ada pemegang</span>',
-      `<button class="btn-sm btn-ink" onclick="bukaGantiPusat(${i})">Ganti</button>`)).join('');
+      p.pemegang ? `${esc(p.pemegang)}${chip(p.akun)}` : (p.opsional ? '<span class="kosong">Kosong. Tahap ini dilewati.</span>' : '<span class="kosong">Belum ada pemegang</span>'),
+      `<button class="btn-sm btn-ink" onclick="bukaGantiPusat(${i})">${p.opsional && !p.pemegang ? 'Isi' : 'Ganti'}</button>` +
+      (p.opsional && p.pemegang ? ` <button class="btn-sm btn-warn" onclick="kosongkanPusat(${i})">Kosongkan</button>` : ''))).join('');
 }
 
 function renderSM() {
@@ -612,6 +613,14 @@ function tutupGanti() { document.getElementById('ovGanti').classList.remove('sho
 function bukaGantiPusat(i) {
   const p = D.pusat[i];
   bukaGanti({ jenis: 'PUSAT', kode: p.kode, judul: `Ganti ${p.label}`, info: p.pemegang ? `Sekarang: ${p.pemegang}` : 'Belum ada pemegang.', butuhNasib: false });
+}
+async function kosongkanPusat(i) {
+  const p = D.pusat[i];
+  if (!confirm(`Kosongkan ${p.label}? Pengajuan baru akan melewati tahap ini. Pemegang saat ini: ${p.pemegang}.`)) return;
+  const h = await tim('kosongkan', { kode: p.kode });
+  if (h.error) return alert(h.error);
+  tampilkanLanjut(`Berhasil: ${p.label} dikosongkan`, { akun_lama: [{ nama: h.nama_lama, akun: 'aktif' }] });
+  muatSemua();
 }
 function bukaGantiSM(i) {
   const s = D.sm[i];
@@ -848,7 +857,7 @@ async function gantiJabatanMassal() {
 }
 
 // ---------- Nama jabatan ----------
-const NAMA_KODE = { DM: 'DM', SM: 'SM', FINANCE_STAFF: 'Finance Staff', JR_FINANCE_MANAGER: 'Jr Finance Manager', BOM: 'Back Office Manager', DIREKTUR: 'Direktur' };
+const NAMA_KODE = { DM: 'DM', SM: 'SM', FINANCE_STAFF: 'Finance Staff', SPV_FINANCE: 'SPV Finance', JR_FINANCE_MANAGER: 'Jr Finance Manager', BOM: 'Back Office Manager', DIREKTUR: 'Direktur' };
 
 function renderNJ() {
   const el = document.getElementById('listNJ');
@@ -897,7 +906,7 @@ muatSemua();
   var h=location.pathname.split('/').pop(), S={};
   try{S=JSON.parse(localStorage.getItem('staffSession')||'null')||{};}catch(e){}
   var peran=(S.roles||[]).map(function(r){return r.role;}), admin=!!S.is_admin, jr=peran.indexOf('JR_FINANCE_MANAGER')>-1;
-  var punyaTahap=['DM','SM','FINANCE_STAFF','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
+  var punyaTahap=['DM','SM','FINANCE_STAFF','SPV_FINANCE','JR_FINANCE_MANAGER','BOM','DIREKTUR'].some(function(r){return peran.indexOf(r)>-1;});
   // Menu yang hanya muncul bila orangnya memang punya akses
   var boleh={'approval.html':punyaTahap,'dashboard.html':admin||jr,'laporan-user.html':admin||jr,'admin-import.html':admin,'admin-tools.html':admin,'admin-staff.html':admin,'admin-tim.html':admin,'koreksi-invoice.html':admin||jr,'rekap-periode.html':admin||jr||peran.indexOf('FINANCE_STAFF')>-1};
   document.querySelectorAll('.topbar .nav a').forEach(function(a){
