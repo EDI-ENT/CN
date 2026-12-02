@@ -473,6 +473,7 @@ async function mulaiImport() {
     let totalBarisDiolah = 0;
     let selesaiOlah = false;
     let putaran = 0;
+    let totalDokterDiperbarui = 0, totalDistrikBerubah = 0;
 
     while (!selesaiOlah) {
       putaran++;
@@ -488,6 +489,8 @@ async function mulaiImport() {
       }
 
       totalBarisDiolah += hasilOlah.barisDiproses;
+      totalDokterDiperbarui += hasilOlah.dokterDiperbarui || 0;
+      totalDistrikBerubah += hasilOlah.distrikBerubah || 0;
       tambahLog(`Mengolah bagian ke-${putaran}: ${hasilOlah.barisDiproses} baris diproses.`);
       selesaiOlah = hasilOlah.selesai;
       dariBarisOlah = hasilOlah.barisBerikutnya;
@@ -501,6 +504,14 @@ async function mulaiImport() {
 
     banner.className = 'banner show ok';
     banner.textContent = `Import selesai! ${totalMasuk} baris baru masuk ke rekap_transaksi, ${totalBarisDiolah} baris berhasil diolah ke saldo/rekap.`;
+    if (totalDokterDiperbarui) {
+      tambahLog(`Data ${totalDokterDiperbarui} dokter diperbarui mengikuti rekap bulan terbaru (area/district/rayon/nama).`);
+      banner.textContent += ` Data ${totalDokterDiperbarui} dokter ikut diperbarui.`;
+    }
+    if (totalDistrikBerubah) {
+      tambahLog(`${totalDistrikBerubah} dokter pindah area/district. Jalankan di SQL Editor: select sinkron_master_tim();  agar DM yang berwenang ikut berubah.`);
+      banner.textContent += ` ${totalDistrikBerubah} dokter pindah area/district: jalankan "select sinkron_master_tim();" di SQL Editor agar pembagian DM ikut berubah.`;
+    }
 
   } catch (e) {
     banner.className = 'banner show err';
