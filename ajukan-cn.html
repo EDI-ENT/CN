@@ -715,13 +715,22 @@ async function cekKelayakan(jumlah) {
 // ===== Submit CN =====
 // Pengajuan ditutup tanggal 15 mulai pukul 12.00 WIB sampai tanggal 16. Ini hanya pemberitahuan di layar;
 // yang menentukan tetap server (Submit_req_CN), memakai jam server.
-function pengajuanDitutup() {
+function jendelaTutup() {
   const wib = new Date(Date.now() + 7 * 3600 * 1000);
   return wib.getUTCDate() === 15 && wib.getUTCHours() >= 12;
 }
+// Admin boleh mengajukan saat ditutup (kasus urgent); yang lain diblokir.
+function pengajuanDitutup() { return jendelaTutup() && !(SESSION && SESSION.is_admin); }
 function tampilkanStatusPengajuan() {
   const tutup = pengajuanDitutup();
-  const b = document.getElementById('tutupBanner'); if (b) b.classList.toggle('show', tutup);
+  const b = document.getElementById('tutupBanner');
+  if (b) {
+    const adm = jendelaTutup() && !tutup;
+    b.className = 'banner ' + (adm ? 'warn' : 'err') + (tutup || adm ? ' show' : '');
+    b.textContent = adm
+      ? 'Pengajuan sedang ditutup untuk rekap periode. Sebagai Admin Anda masih bisa mengajukan; pengajuan ini masuk rekap periode berikutnya.'
+      : 'Pengajuan CN sedang ditutup untuk rekap periode (tanggal 15 mulai pukul 12.00 WIB). Dibuka lagi tanggal 16 pukul 00.00 WIB.';
+  }
   const btn = document.getElementById('btnSubmit'); if (btn) btn.disabled = tutup;
 }
 tampilkanStatusPengajuan();
