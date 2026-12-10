@@ -416,7 +416,7 @@ async function loadList() {
       scope_values: scope.scope_values
     });
     const data = hasil.data || [];
-    if (!data.length) { area.innerHTML = ACTIVE_STAGE === 'CETAK' ? '<div class="empty">Belum ada CN yang disetujui sampai Direktur.</div>' : '<div class="empty">Tidak ada yang menunggu. 👍</div>'; return; }
+    if (!data.length) { area.innerHTML = ACTIVE_STAGE === 'CETAK' ? '<div class="empty">Belum ada CN yang disetujui sampai BOM.</div>' : '<div class="empty">Tidak ada yang menunggu. 👍</div>'; return; }
     data.sort((a, b) => String(a.region || '').localeCompare(String(b.region || ''), 'id') || String(a.created_at || '').localeCompare(String(b.created_at || '')));
     REGION_LIST = Array.from(new Set(data.map(r => r.region || '-')));
     if (REGION_AKTIF && !REGION_LIST.includes(REGION_AKTIF)) REGION_AKTIF = '';
@@ -811,7 +811,7 @@ function renderCardRelease(r) {
       <label class="cekkartu"><input type="checkbox" class="cek-massal" value="${r.id}" onchange="hitungMassal()"> Pilih</label>
       ${kepalaKartu(r)}
       <button class="btn-cetak-kecil" onclick="cetakNota(CARD_DATA[${r.id}])">🖨 Cetak nota</button>
-      <div class="req-tgl">Sudah disetujui sampai Direktur. Tekan Rilis setelah dana ditransfer. Saldo dokter sudah terpotong sejak CN diajukan, jadi tidak dipotong lagi.</div>
+      <div class="req-tgl">Sudah disetujui sampai BOM. Tekan Rilis setelah dana ditransfer. Saldo dokter sudah terpotong sejak CN diajukan, jadi tidak dipotong lagi.</div>
       <label>Tanggal rilis</label>
       <input type="date" id="tglrel-${r.id}" value="${hariIniLokal()}" max="${hariIniLokal()}">
       <div class="btnrow">
