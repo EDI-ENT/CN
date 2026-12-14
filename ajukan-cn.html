@@ -353,6 +353,7 @@
       <h2>Cari User</h2>
       <input type="text" id="searchInput" placeholder="Memuat data user..." disabled>
       <div class="hint-area" id="hintArea" style="font-size:11.5px;color:var(--muted);margin-top:6px"></div>
+      <div id="hintBulan" style="font-size:11.5px;color:var(--muted);margin-top:2px"></div>
       <div id="searchResults" style="margin-top:12px"></div>
     </div>
 
@@ -550,6 +551,23 @@ function hitungBatasanPencarian() {
   };
 }
 
+// ===== Keterangan: saldo mencakup rekap sampai bulan berapa =====
+let KET_BULAN = '';
+function namaBulanData(ym) {
+  const m = /^(\d{4})-(\d{2})/.exec(String(ym || ''));
+  if (!m) return '';
+  const nama = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][Number(m[2]) - 1];
+  return nama ? nama + ' ' + m[1] : '';
+}
+async function muatBulanData() {
+  try {
+    const h = await panggil('Bulan_Data_Terakhir', {});
+    const nama = namaBulanData(h && h.bulan_terakhir);
+    KET_BULAN = nama ? 'Saldo mencakup rekap sampai ' + nama : '';
+    const el = document.getElementById('hintBulan'); if (el) el.textContent = KET_BULAN;
+  } catch (e) { /* keterangan tambahan: kalau gagal, halaman tetap jalan */ }
+}
+
 // ===== Cache daftar user =====
 let USER_CACHE = null;
 async function loadUserCache() {
@@ -567,6 +585,7 @@ async function loadUserCache() {
     input.disabled = false;
     input.placeholder = 'Ketik ID User atau nama...';
 
+    muatBulanData();
     const hint = document.getElementById('hintArea');
     if (batasan.areas !== null || batasan.regions !== null) {
       if (batasan.areas !== null && batasan.areas.length === 0) {
@@ -625,6 +644,7 @@ function pilihUser(idx) {
     <div>
       <div class="saldo-label">Saldo saat ini</div>
       <div class="saldo-val">${rupiah(SELECTED.saldo)}</div>
+      ${KET_BULAN ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(KET_BULAN)}</div>` : ''}
     </div>
   `;
   document.getElementById('cardCari').classList.add('hide');
