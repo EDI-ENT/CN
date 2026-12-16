@@ -220,7 +220,7 @@ async function simpan() {
   const baru = document.getElementById('pinBaru').value.trim();
   const ulang = document.getElementById('pinUlang').value.trim();
 
-  if (!/^(\d{6}|\d{8})$/.test(lama)) return pesan('err', 'Isi PIN lama Anda dengan benar.');
+  if (!/^\d{8}$/.test(lama)) return pesan('err', 'Isi PIN lama Anda dengan benar.');
   if (!/^\d{8}$/.test(baru)) return pesan('err', 'PIN baru harus 8 angka.');
   if (pinLemah(baru)) return pesan('err', 'PIN baru terlalu mudah ditebak (angka berulang atau berurutan). Pilih yang lain.');
   if (baru === lama) return pesan('err', 'PIN baru tidak boleh sama dengan PIN lama.');
