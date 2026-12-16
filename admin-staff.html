@@ -239,6 +239,14 @@
     </div>
 
     <div class="card">
+      <h2>Reset Semua PIN</h2>
+      <p style="font-size:12px;color:var(--muted);margin:-6px 0 8px">Membuat PIN baru untuk <b>semua akun aktif</b> sekaligus, lalu daftarnya bisa diunduh. PIN lama semua orang langsung tidak berlaku. Akun Anda sendiri dilewati (reset lewat tombol Reset PIN di daftar di atas). PIN hanya ditampilkan sekali, jadi unduh file-nya sekarang.</p>
+      <button class="btn btn-primary" id="btnResetSemua" onclick="resetSemua()">Reset PIN Semua Akun Aktif</button>
+      <div class="banner" id="bannerReset"></div>
+      <div id="hasilReset"></div>
+    </div>
+
+    <div class="card">
       <h2>Riwayat Perubahan</h2>
       <div id="logList"><div class="loading">Memuat...</div></div>
     </div>
@@ -538,6 +546,44 @@ function unduhCSV() {
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }
 
+let HASIL_RESET = [];
+async function resetSemua() {
+  if (!confirm('Reset PIN SEMUA akun aktif (selain akun Anda)?\n\nPIN lama semua orang langsung tidak berlaku, dan PIN baru hanya muncul sekali. Siapkan untuk mengunduh file-nya.')) return;
+  if (!confirm('Yakin? Setelah ini, orang yang belum menerima PIN baru tidak bisa login.')) return;
+  const btn = document.getElementById('btnResetSemua');
+  btn.disabled = true;
+  banner('bannerReset', '', 'Membuat PIN baru...');
+  try {
+    const h = await aksi('reset_semua', { konfirmasi: true });
+    if (h.error) return banner('bannerReset', 'err', h.error);
+    HASIL_RESET = h.direset || [];
+    if (!HASIL_RESET.length) return banner('bannerReset', 'ok', h.pesan || 'Tidak ada akun yang direset.');
+    const gagal = (h.gagal || []);
+    banner('bannerReset', gagal.length ? 'err' : 'ok',
+      `${HASIL_RESET.length} akun direset. Unduh file PIN sekarang, PIN tidak akan ditampilkan lagi.` +
+      (gagal.length ? ` GAGAL direset (PIN lamanya masih berlaku): ${gagal.join(', ')}. Reset satu per satu lewat tombol Reset PIN.` : ''));
+    document.getElementById('hasilReset').innerHTML = `
+      <button class="btn btn-primary" style="margin-top:12px" onclick="unduhCSVReset()">Unduh Daftar PIN (CSV, buka dengan Excel)</button>
+      <div style="font-size:11.5px;color:#B3261E;margin-top:6px">File ini berisi PIN. Beri kata sandi, bagikan ke tiap orang secara pribadi, lalu hapus file-nya.</div>
+      <table class="tabel-pin"><tr><th>Nama</th><th>Peran</th><th>PIN</th></tr>
+      ${HASIL_RESET.map(r => `<tr><td>${esc(r.nama)}</td><td>${esc(r.peran)}</td><td class="p">${esc(r.pin)}</td></tr>`).join('')}
+      </table>`;
+    muatDaftar(); muatLog();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function unduhCSVReset() {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const baris = ['Nama,Peran,PIN'].concat(HASIL_RESET.map(r => [q(r.nama), q(r.peran), q(r.pin)].join(',')));
+  const blob = new Blob(['\uFEFF' + baris.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pin-baru-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
 // ---------- Riwayat ----------
 async function muatLog() {
   const h = await aksi('log');
@@ -545,7 +591,7 @@ async function muatLog() {
   if (h.error) { el.innerHTML = `<div class="empty">${esc(h.error)}</div>`; return; }
   const data = h.data || [];
   if (!data.length) { el.innerHTML = '<div class="empty">Belum ada perubahan.</div>'; return; }
-  const label = { tambah: 'menambah', buat_massal: 'membuat akun massal', reset_pin: 'mereset PIN', nonaktifkan: 'menonaktifkan', aktifkan: 'mengaktifkan', ubah: 'mengubah' };
+  const label = { tambah: 'menambah', buat_massal: 'membuat akun massal', reset_pin: 'mereset PIN', reset_semua: 'mereset PIN semua akun', nonaktifkan: 'menonaktifkan', aktifkan: 'mengaktifkan', ubah: 'mengubah' };
   el.innerHTML = data.map(r => `
     <div class="log-row"><b>${esc(r.oleh)}</b> ${esc(label[r.aksi] || r.aksi)} <b>${esc(r.target || '')}</b>${r.catatan ? ' (' + esc(r.catatan) + ')' : ''}
     <span>${waktuWIB(r.waktu)}</span></div>`).join('');
