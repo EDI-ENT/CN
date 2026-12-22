@@ -182,6 +182,21 @@
       <div class="banner" id="cnBanner"></div>
     </div>
 
+    <div class="card">
+      <h2>Import CN Belum Realisasi (dana belum cair)</h2>
+      <p style="font-size:12px;color:var(--muted);margin:-6px 0 12px">Untuk CN yang diproses manual dan <b>belum direalisasi</b> (Penyelesaian, Mutasi, dan Sisa masih kosong). Saldo dokter langsung dipotong sebesar Usulan. CN masuk ke aplikasi: kalau <b>Tanggal TRF Finance</b> terisi masuk ke tab Realisasi, kalau kosong masuk ke tab Release. Finance menyelesaikannya di aplikasi. Jalankan <b>sesudah</b> pembersihan data uji, sekali sebelum peluncuran. Aman diulang: CN yang sudah masuk tidak dobel.</p>
+      <label>File Excel CN (.xlsx)</label>
+      <input type="file" id="jlFileInput" accept=".xlsx,.xls">
+      <label>Nama Tab/Sheet</label>
+      <input type="text" id="jlSheetName" value="MDP HOLDING">
+      <label>Hanya CN mulai bulan (kosongkan = semua yang belum realisasi)</label>
+      <input type="month" id="jlDariBulan">
+      <button class="btn btn-primary" id="btnJlCek" onclick="importCNBerjalan(true)">🔍 Cek Dulu (tidak mengubah data)</button>
+      <button class="btn btn-primary" id="btnJlImport" onclick="importCNBerjalan(false)">📥 Import CN Belum Realisasi</button>
+      <div class="log hide" id="jlLog"></div>
+      <div class="banner" id="jlBanner"></div>
+    </div>
+
   </div>
 </div>
 </div>
@@ -701,6 +716,161 @@ async function importCNLama(dry) {
     banner.textContent = (dry
       ? `Cek selesai, belum ada data yang berubah. ${masuk} CN akan masuk (${dialihkan.length} dialihkan region), ${sudahAda} sudah ada, ${hilang.length} tidak ditemukan.`
       : `Import selesai. ${masuk} CN masuk (${dialihkan.length} dialihkan region), ${sudahAda} sudah ada, ${hilang.length} tidak ditemukan.`);
+  } catch (e) {
+    banner.className = 'banner show err';
+    banner.textContent = 'Terjadi kesalahan: ' + e.message;
+  } finally {
+    btnCek.disabled = false; btnImport.disabled = false;
+  }
+}
+
+// =====================================================================
+// IMPORT CN BELUM REALISASI — CN berjalan: saldo dipotong, lalu direlease/direalisasi di aplikasi
+// =====================================================================
+const FN_IMPORT_CN_BERJALAN = "Import_CN_Berjalan";
+
+function logJL(teks) {
+  const el = document.getElementById('jlLog');
+  el.classList.remove('hide');
+  const baris = document.createElement('div');
+  baris.textContent = teks;
+  el.appendChild(baris);
+  el.scrollTop = el.scrollHeight;
+}
+
+async function importCNBerjalan(dry) {
+  const banner = document.getElementById('jlBanner');
+  const btnCek = document.getElementById('btnJlCek');
+  const btnImport = document.getElementById('btnJlImport');
+  const file = document.getElementById('jlFileInput').files[0];
+  const namaSheet = document.getElementById('jlSheetName').value.trim() || 'MDP HOLDING';
+  const dariBulan = document.getElementById('jlDariBulan').value; // 'YYYY-MM' atau ''
+
+  if (!file) {
+    banner.className = 'banner show err';
+    banner.textContent = 'Pilih file Excel CN dulu.';
+    return;
+  }
+  if (!dry && !confirm('Import ini MEMOTONG saldo dokter sebesar Usulan tiap CN. Sudah menjalankan "Cek Dulu" dan hasilnya sesuai?')) return;
+
+  btnCek.disabled = true; btnImport.disabled = true;
+  document.getElementById('jlLog').innerHTML = '';
+  banner.className = 'banner show';
+  banner.textContent = dry ? 'Memeriksa file...' : 'Mengimpor...';
+
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { cellDates: false });
+    if (!wb.SheetNames.includes(namaSheet)) {
+      banner.className = 'banner show err';
+      banner.textContent = `Sheet "${namaSheet}" tidak ditemukan. Sheet yang ada: ${wb.SheetNames.join(', ')}`;
+      return;
+    }
+    const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[namaSheet], { defval: null }).map(rapikanBarisCN);
+    logJL(`Terbaca ${jsonRows.length} baris dari sheet "${namaSheet}".`);
+
+    const hitung = new Map();
+    const rows = [];
+    let tanpaId = 0, sebelumBatas = 0, sudahRealisasi = 0, kosong = 0;
+    const tanpaTanggal = [];
+
+    jsonRows.forEach((r, i) => {
+      const idUser = str(r['ID User']);
+      const usulan = num(r['JUMLAH USULAN']);
+      if (!idUser && !usulan) { kosong++; return; }
+      if (!idUser) { tanpaId++; return; }
+      if (usulan <= 0) { kosong++; return; }
+
+      const pen = num(r['PENYELESAIAN']);
+      const mut = num(r['MUTASI']);
+      const sisa = num(r['SISA']);
+      // CN yang sudah ada realisasinya diimpor lewat "Import CN Lama", bukan di sini.
+      if (pen + mut + sisa > 0) { sudahRealisasi++; return; }
+
+      const tanggal = tanggalCN(r['TANGGAL']);
+      if (!tanggal) { tanpaTanggal.push(`baris ${i + 2}: ${idUser} ${str(r['NO. KASBON'])}`); return; }
+      const bulan = tanggal.slice(0, 7);
+      if (dariBulan && bulan < dariBulan) { sebelumBatas++; return; }
+
+      const region = str(r['REGION']);
+      const tglTrf = tanggalCN(r['TANGGAL TRF FINANCE']);
+      const noKasbon = str(r['NO. KASBON']);
+
+      // Kode unik TIDAK memakai Tanggal TRF, supaya CN yang sama tidak masuk dua kali
+      // kalau Tanggal TRF baru terisi saat file diimpor ulang.
+      const dasar = [noKasbon, idUser, region, usulan, tanggal].join('|');
+      const n = (hitung.get(dasar) || 0) + 1;
+      hitung.set(dasar, n);
+
+      rows.push({
+        kunci: `JLN|${dasar}|${n}`,
+        id_user: idUser, region,
+        nama_user: str(r['NAMA DOKTER']),
+        no_kasbon: noKasbon,
+        keterangan: str(r['KETERANGAN LENGKAP']),
+        diajukan_oleh: str(r['NAMA PENGUSUL']),
+        district: str(r['DISTRICT']), rayon: str(r['RAYON']),
+        usulan_d: num(r['USULAN (D)']), usulan_a: num(r['USULAN (A)']),
+        jumlah_diminta: usulan, tanggal, tanggal_trf: tglTrf, bulan
+      });
+    });
+
+    if (tanpaTanggal.length) {
+      logJL(`BERHENTI: ${tanpaTanggal.length} CN kolom TANGGAL-nya kosong atau tidak terbaca:`);
+      tanpaTanggal.slice(0, 15).forEach(t => logJL('  ' + t));
+      banner.className = 'banner show err';
+      banner.textContent = 'Ada CN tanpa tanggal. Lengkapi di sheet dulu.';
+      return;
+    }
+
+    const perBulan = {};
+    rows.forEach(r => {
+      perBulan[r.bulan] = perBulan[r.bulan] || { n: 0, usulan: 0, rel: 0, real: 0 };
+      perBulan[r.bulan].n++; perBulan[r.bulan].usulan += r.jumlah_diminta;
+      if (r.tanggal_trf) perBulan[r.bulan].real++; else perBulan[r.bulan].rel++;
+    });
+    logJL(`Siap diproses: ${rows.length} CN belum realisasi, total usulan ${rp(rows.reduce((s, r) => s + r.jumlah_diminta, 0))}`);
+    Object.keys(perBulan).sort().forEach(b =>
+      logJL(`  ${b}: ${perBulan[b].n} CN, usulan ${rp(perBulan[b].usulan)} (tab Release: ${perBulan[b].rel}, tab Realisasi: ${perBulan[b].real})`));
+    if (tanpaId) logJL(`Dilewati tanpa ID User: ${tanpaId}`);
+    if (sudahRealisasi) logJL(`Dilewati karena sudah ada realisasi (impor lewat Import CN Lama): ${sudahRealisasi}`);
+    if (sebelumBatas) logJL(`Dilewati karena sebelum bulan batas: ${sebelumBatas}`);
+
+    if (!rows.length) {
+      banner.className = 'banner show err';
+      banner.textContent = 'Tidak ada CN belum realisasi untuk diproses.';
+      return;
+    }
+
+    let masuk = 0, sudahAda = 0, total = 0, keRelease = 0, keRealisasi = 0;
+    const hilang = [], dialihkan = [];
+    const UKURAN = 100;
+    const totalBatch = Math.ceil(rows.length / UKURAN);
+    for (let i = 0; i < totalBatch; i++) {
+      banner.textContent = `${dry ? 'Memeriksa' : 'Mengimpor'} bagian ${i + 1} dari ${totalBatch}...`;
+      const hasil = await panggil(FN_IMPORT_CN_BERJALAN, { rows: rows.slice(i * UKURAN, (i + 1) * UKURAN), dry_run: dry });
+      if (hasil.error) {
+        logJL(`GAGAL di bagian ${i + 1}: ${hasil.error}`);
+        banner.className = 'banner show err';
+        banner.textContent = `Gagal di bagian ${i + 1}: ${hasil.error}. Bagian sebelumnya sudah tersimpan; aman diulang.`;
+        return;
+      }
+      masuk += hasil.masuk; sudahAda += hasil.sudah_ada; total += Number(hasil.total_usulan || 0);
+      keRelease += hasil.ke_release || 0; keRealisasi += hasil.ke_realisasi || 0;
+      (hasil.tidak_ditemukan || []).forEach(h => hilang.push(h));
+      (hasil.dialihkan || []).forEach(h => dialihkan.push(h));
+    }
+
+    logJL(`${dry ? 'AKAN masuk' : 'Masuk'}: ${masuk} CN, total usulan ${rp(total)} (tab Release: ${keRelease}, tab Realisasi: ${keRealisasi})`);
+    logJL(`Sudah pernah diimpor (dilewati): ${sudahAda}`);
+    logJL(`Dialihkan ke akun region lain (ID hanya punya satu akun): ${dialihkan.length}`);
+    dialihkan.slice(0, 40).forEach(h => logJL(`  ${h.id_user} ${h.nama_user}: ${h.dari} → ${h.ke} — ${rp(h.jumlah)}`));
+    logJL(`Dokter tidak ditemukan di database (tidak diimpor): ${hilang.length}`);
+    hilang.slice(0, 40).forEach(h => logJL(`  ${h.id_user} (${h.region}) ${h.nama_user} — ${rp(h.jumlah)} [${h.alasan || ''}]`));
+
+    banner.className = 'banner show ' + (hilang.length ? 'err' : 'ok');
+    banner.textContent = dry
+      ? `Cek selesai, belum ada data yang berubah. ${masuk} CN akan masuk, ${sudahAda} sudah ada, ${hilang.length} tidak ditemukan.`
+      : `Import selesai. ${masuk} CN masuk dan saldo dokter terpotong, ${sudahAda} sudah ada, ${hilang.length} tidak ditemukan.`;
   } catch (e) {
     banner.className = 'banner show err';
     banner.textContent = 'Terjadi kesalahan: ' + e.message;
