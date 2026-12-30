@@ -184,7 +184,7 @@
 
     <div class="card">
       <h2>Import CN Belum Realisasi (dana belum cair)</h2>
-      <p style="font-size:12px;color:var(--muted);margin:-6px 0 12px">Untuk CN yang diproses manual dan <b>belum direalisasi</b> (Penyelesaian, Mutasi, dan Sisa masih kosong). Saldo dokter langsung dipotong sebesar Usulan. CN masuk ke aplikasi: kalau <b>Tanggal TRF Finance</b> terisi masuk ke tab Realisasi, kalau kosong masuk ke tab Release. Finance menyelesaikannya di aplikasi. Jalankan <b>sesudah</b> pembersihan data uji, sekali sebelum peluncuran. Aman diulang: CN yang sudah masuk tidak dobel.</p>
+      <p style="font-size:12px;color:var(--muted);margin:-6px 0 12px">Untuk CN yang diproses manual dan <b>belum direalisasi</b> (Penyelesaian dan Mutasi masih kosong). Saldo dokter langsung dipotong sebesar Usulan. CN masuk ke aplikasi: kalau <b>Tanggal TRF Finance</b> terisi masuk ke tab Realisasi, kalau kosong masuk ke tab Release. Finance menyelesaikannya di aplikasi. Jalankan <b>sesudah</b> pembersihan data uji, sekali sebelum peluncuran. Aman diulang: CN yang sudah masuk tidak dobel.</p>
       <label>File Excel CN (.xlsx)</label>
       <input type="file" id="jlFileInput" accept=".xlsx,.xls">
       <label>Nama Tab/Sheet</label>
@@ -784,7 +784,8 @@ async function importCNBerjalan(dry) {
       const mut = num(r['MUTASI']);
       const sisa = num(r['SISA']);
       // CN yang sudah ada realisasinya diimpor lewat "Import CN Lama", bukan di sini.
-      if (pen + mut + sisa > 0) { sudahRealisasi++; return; }
+      // Kolom SISA tidak dihitung: di sheet biasanya rumus (Usulan - Penyelesaian - Mutasi), jadi terisi penuh walau belum cair.
+      if (pen + mut > 0) { sudahRealisasi++; return; }
 
       const tanggal = tanggalCN(r['TANGGAL']);
       if (!tanggal) { tanpaTanggal.push(`baris ${i + 2}: ${idUser} ${str(r['NO. KASBON'])}`); return; }
