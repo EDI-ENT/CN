@@ -618,7 +618,7 @@ async function importCNLama(dry) {
       const pen = num(r['PENYELESAIAN']);
       const mut = num(r['MUTASI']);
       const sisa = num(r['SISA']);
-      const tglTrf = tanggalCN(r['TANGGAL TRF FINANCE']);
+      const tglTrf = tanggalLonggar(ambilKolom(r, 'TANGGAL TRF FINANCE'));
       const noKasbon = str(r['NO. KASBON']);
 
       // Hanya CN yang SUDAH direalisasi (ada Penyelesaian atau Mutasi). Yang belum, tidak diimpor.
@@ -738,6 +738,29 @@ function logJL(teks) {
   el.scrollTop = el.scrollHeight;
 }
 
+
+// Pembaca tanggal yang lebih longgar (khusus Import CN Belum Realisasi): kolom dicari lewat nama yang dinormalkan,
+// dan tanggal boleh angka Excel, "16/12/2026", "16-12-2026", "16.12.2026", "16/12/26", atau "2026-12-16".
+function ambilKolom(row, nama) {
+  const norm = s => String(s).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  const target = norm(nama);
+  for (const k in row) if (norm(k) === target) return row[k];
+  return undefined;
+}
+function tanggalLonggar(v) {
+  const a = tanggalCN(v);
+  if (a) return a;
+  if (v instanceof Date && !isNaN(v)) return v.toISOString().slice(0, 10);
+  if (typeof v === 'string') {
+    const s = v.replace(/[\u00A0\u200B]/g, ' ').trim();
+    let m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})(?!\d)/);
+    if (m) { const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; }
+    m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  }
+  return '';
+}
+
 async function importCNBerjalan(dry) {
   const banner = document.getElementById('jlBanner');
   const btnCek = document.getElementById('btnJlCek');
@@ -767,6 +790,7 @@ async function importCNBerjalan(dry) {
     }
     const jsonRows = XLSX.utils.sheet_to_json(wb.Sheets[namaSheet], { defval: null }).map(rapikanBarisCN);
     logJL(`Terbaca ${jsonRows.length} baris dari sheet "${namaSheet}".`);
+    if (jsonRows.length) logJL('Kolom terbaca: ' + Object.keys(jsonRows[0]).join(' | '));
 
     const hitung = new Map();
     const rows = [];
@@ -787,13 +811,14 @@ async function importCNBerjalan(dry) {
       // Kolom SISA tidak dihitung: di sheet biasanya rumus (Usulan - Penyelesaian - Mutasi), jadi terisi penuh walau belum cair.
       if (pen + mut > 0) { sudahRealisasi++; return; }
 
-      const tanggal = tanggalCN(r['TANGGAL']);
-      if (!tanggal) { tanpaTanggal.push(`baris ${i + 2}: ${idUser} ${str(r['NO. KASBON'])}`); return; }
+      const mentahTgl = ambilKolom(r, 'TANGGAL');
+      const tanggal = tanggalLonggar(mentahTgl);
+      if (!tanggal) { tanpaTanggal.push(`baris ${i + 2}: ${idUser} ${str(r['NO. KASBON'])} (isi TANGGAL terbaca: ${mentahTgl === undefined ? 'kolom TANGGAL tidak ditemukan' : JSON.stringify(mentahTgl) + ' [' + typeof mentahTgl + ']'})`); return; }
       const bulan = tanggal.slice(0, 7);
       if (dariBulan && bulan < dariBulan) { sebelumBatas++; return; }
 
       const region = str(r['REGION']);
-      const tglTrf = tanggalCN(r['TANGGAL TRF FINANCE']);
+      const tglTrf = tanggalLonggar(ambilKolom(r, 'TANGGAL TRF FINANCE'));
       const noKasbon = str(r['NO. KASBON']);
 
       // Kode unik TIDAK memakai Tanggal TRF, supaya CN yang sama tidak masuk dua kali
