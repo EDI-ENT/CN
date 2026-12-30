@@ -191,6 +191,8 @@
       <input type="text" id="jlSheetName" value="MDP HOLDING">
       <label>Hanya CN mulai bulan (kosongkan = semua yang belum realisasi)</label>
       <input type="month" id="jlDariBulan">
+      <label>Tanggal pengganti (dipakai HANYA untuk baris yang kolom TANGGAL-nya tidak terbaca)</label>
+      <input type="date" id="jlTglPengganti">
       <button class="btn btn-primary" id="btnJlCek" onclick="importCNBerjalan(true)">🔍 Cek Dulu (tidak mengubah data)</button>
       <button class="btn btn-primary" id="btnJlImport" onclick="importCNBerjalan(false)">📥 Import CN Belum Realisasi</button>
       <div class="log hide" id="jlLog"></div>
@@ -768,6 +770,7 @@ async function importCNBerjalan(dry) {
   const file = document.getElementById('jlFileInput').files[0];
   const namaSheet = document.getElementById('jlSheetName').value.trim() || 'MDP HOLDING';
   const dariBulan = document.getElementById('jlDariBulan').value; // 'YYYY-MM' atau ''
+  const tglPengganti = document.getElementById('jlTglPengganti').value; // 'YYYY-MM-DD' atau ''
 
   if (!file) {
     banner.className = 'banner show err';
@@ -795,6 +798,7 @@ async function importCNBerjalan(dry) {
     const hitung = new Map();
     const rows = [];
     let tanpaId = 0, sebelumBatas = 0, sudahRealisasi = 0, kosong = 0;
+    let dipakaiPengganti = 0;
     const tanpaTanggal = [];
 
     jsonRows.forEach((r, i) => {
@@ -812,7 +816,8 @@ async function importCNBerjalan(dry) {
       if (pen + mut > 0) { sudahRealisasi++; return; }
 
       const mentahTgl = ambilKolom(r, 'TANGGAL');
-      const tanggal = tanggalLonggar(mentahTgl);
+      let tanggal = tanggalLonggar(mentahTgl);
+      if (!tanggal && tglPengganti) { tanggal = tglPengganti; dipakaiPengganti++; }
       if (!tanggal) { tanpaTanggal.push(`baris ${i + 2}: ${idUser} ${str(r['NO. KASBON'])} (isi TANGGAL terbaca: ${mentahTgl === undefined ? 'kolom TANGGAL tidak ditemukan' : JSON.stringify(mentahTgl) + ' [' + typeof mentahTgl + ']'})`); return; }
       const bulan = tanggal.slice(0, 7);
       if (dariBulan && bulan < dariBulan) { sebelumBatas++; return; }
@@ -844,7 +849,7 @@ async function importCNBerjalan(dry) {
       logJL(`BERHENTI: ${tanpaTanggal.length} CN kolom TANGGAL-nya kosong atau tidak terbaca:`);
       tanpaTanggal.slice(0, 15).forEach(t => logJL('  ' + t));
       banner.className = 'banner show err';
-      banner.textContent = 'Ada CN tanpa tanggal. Lengkapi di sheet dulu.';
+      banner.textContent = 'Ada CN tanpa tanggal. Isi "Tanggal pengganti" di atas, atau lengkapi di sheet.';
       return;
     }
 
@@ -857,6 +862,7 @@ async function importCNBerjalan(dry) {
     logJL(`Siap diproses: ${rows.length} CN belum realisasi, total usulan ${rp(rows.reduce((s, r) => s + r.jumlah_diminta, 0))}`);
     Object.keys(perBulan).sort().forEach(b =>
       logJL(`  ${b}: ${perBulan[b].n} CN, usulan ${rp(perBulan[b].usulan)} (tab Release: ${perBulan[b].rel}, tab Realisasi: ${perBulan[b].real})`));
+    if (dipakaiPengganti) logJL(`PERHATIAN: ${dipakaiPengganti} CN memakai tanggal pengganti ${tglPengganti} karena TANGGAL di file tidak terbaca.`);
     if (tanpaId) logJL(`Dilewati tanpa ID User: ${tanpaId}`);
     if (sudahRealisasi) logJL(`Dilewati karena sudah ada realisasi (impor lewat Import CN Lama): ${sudahRealisasi}`);
     if (sebelumBatas) logJL(`Dilewati karena sebelum bulan batas: ${sebelumBatas}`);
